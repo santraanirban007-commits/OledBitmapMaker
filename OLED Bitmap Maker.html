@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OLED Bitmap Maker</title>
+<meta name="claude:search" content="A web tool that turns Bangla, Hindi and English text into monochrome bitmaps for 0.96 inch SSD1306 OLED displays (128x64). Pick a Google font, size and threshold, preview the pixels, then copy or download a C array for Arduino or ESP32. Similar to image2cpp or LCD Assistant.">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;700&family=Noto+Sans+Bengali:wght@400;700&family=Noto+Serif+Bengali:wght@400;700&family=Baloo+Da+2:wght@400;700&family=Tiro+Bangla&family=Galada&family=Mukta:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&family=Hind:wght@400;700&family=Roboto:wght@400;700&family=Roboto+Mono:wght@400;700&family=Press+Start+2P&family=Pacifico&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#667085;--bd:#d9dde3;--ac:#2563eb;--ac2:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1218;--card:#181c24;--tx:#e8ebf0;--mut:#98a2b3;--bd:#2c323d;--ac:#5b8cff;--ac2:#0b0f17}}
+:root[data-theme="dark"]{--bg:#0f1218;--card:#181c24;--tx:#e8ebf0;--mut:#98a2b3;--bd:#2c323d;--ac:#5b8cff;--ac2:#0b0f17}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+textarea,select,input[type=text]{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+textarea{min-height:84px;resize:vertical;font-size:17px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=range]{width:100%}
+.chk{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+.chk label{display:flex;align-items:center;gap:6px;margin:0;color:var(--tx);font-size:14px}
+.scr{background:#000;border-radius:8px;padding:8px;overflow-x:auto;text-align:center}
+canvas#pv{max-width:100%;image-rendering:pixelated}
+button{background:var(--ac);color:var(--ac2);border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+.btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+pre{margin:10px 0 0;max-height:220px;overflow:auto;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:10px;font-size:12px}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>OLED Bitmap Maker <small>(0.96" SSD1306)</small></h1>
+
+<div class="card">
+<label>Text (Bangla / Hindi / English)</label>
+<textarea id="txt">আমার সোনার বাংলা
+नमस्ते Hello</textarea>
+<div class="row">
+<div><label>Font</label>
+<select id="font">
+<option>Hind Siliguri</option><option>Noto Sans Bengali</option><option>Noto Serif Bengali</option><option>Baloo Da 2</option><option>Tiro Bangla</option><option>Galada</option><option>Mukta</option><option>Noto Sans Devanagari</option><option>Hind</option><option>Roboto</option><option>Roboto Mono</option><option>Press Start 2P</option><option>Pacifico</option>
+</select></div>
+<div><label>Display size</label>
+<select id="dim"><option value="128x64">128 x 64</option><option value="128x32">128 x 32</option><option value="64x48">64 x 48</option></select></div>
+</div>
+<div class="row">
+<div><label>Font size: <b id="vs">16</b>px</label><input type="range" id="size" min="6" max="48" value="16"></div>
+<div><label>Threshold: <b id="vt">110</b></label><input type="range" id="thr" min="20" max="240" value="110"></div>
+<div><label>Line gap: <b id="vl">0</b></label><input type="range" id="lh" min="-6" max="10" value="0"></div>
+<div><label>Align</label><select id="al"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
+<div><label>Offset X: <b id="vx">0</b></label><input type="range" id="ox" min="-64" max="64" value="0"></div>
+<div><label>Offset Y: <b id="vy">0</b></label><input type="range" id="oy" min="-32" max="32" value="0"></div>
+</div>
+<div class="chk">
+<label><input type="checkbox" id="bold"> Bold</label>
+<label><input type="checkbox" id="inv"> Invert</label>
+<label><input type="checkbox" id="wrap" checked> Auto wrap</label>
+</div>
+</div>
+
+<div class="card">
+<div class="scr"><canvas id="pv"></canvas></div>
+<small id="info"></small>
+</div>
+
+<div class="card">
+<div class="row">
+<div><label>Output format</label>
+<select id="fmt">
+<option value="adafruit">Adafruit GFX drawBitmap (row, MSB)</option>
+<option value="xbm">U8g2 drawXBM (row, LSB)</option>
+<option value="page">SSD1306 raw buffer (page format)</option>
+</select></div>
+<div><label>Variable name</label><input type="text" id="vn" value="bangla_bmp"></div>
+</div>
+<div class="btns"><button id="cp">Copy code</button><button class="alt" id="dl">Download .h</button><button class="alt" id="png">Download PNG</button></div>
+<pre id="out"></pre>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const src=document.createElement('canvas'),pv=$('pv');
+let bits=[],W=128,H=64;
+function lines(ctx,text,maxW,wrap){
+  const out=[];
+  text.split('\n').forEach(p=>{
+    if(!wrap){out.push(p);return}
+    let cur='';
+    for(const w of p.split(' ')){
+      const t=cur?cur+' '+w:w;
+      if(ctx.measureText(t).width>maxW&&cur){out.push(cur);cur=w}else cur=t;
+    }
+    out.push(cur);
+  });
+  return out;
+}
+async function render(){
+  [W,H]=$('dim').value.split('x').map(Number);
+  const size=+$('size').value,fam=$('font').value,wt=$('bold').checked?700:400;
+  const f=`${wt} ${size}px "${fam}"`;
+  try{await document.fonts.load(f,$('txt').value||'a')}catch(e){}
+  src.width=W;src.height=H;
+  const c=src.getContext('2d',{willReadFrequently:true});
+  c.fillStyle='#000';c.fillRect(0,0,W,H);
+  c.fillStyle='#fff';c.font=f;c.textBaseline='top';c.textAlign=$('al').value;
+  const ox=+$('ox').value,oy=+$('oy').value,al=$('al').value;
+  const x=(al==='left'?0:al==='center'?W/2:W)+ox;
+  const ls=lines(c,$('txt').value,W,$('wrap').checked);
+  const step=Math.round(size*1.35)+ +$('lh').value;
+  ls.forEach((l,i)=>c.fillText(l,x,oy+i*step));
+  const d=c.getImageData(0,0,W,H).data,thr=+$('thr').value,inv=$('inv').checked;
+  bits=[];
+  for(let y=0;y<H;y++){const r=[];for(let xx=0;xx<W;xx++){const i=(y*W+xx)*4;const on=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)>thr;r.push(on!==inv?1:0)}bits.push(r)}
+  draw();code();
+}
+function draw(){
+  const s=Math.max(2,Math.floor(720/W));
+  pv.width=W*s;pv.height=H*s;
+  const c=pv.getContext('2d');c.fillStyle='#000';c.fillRect(0,0,pv.width,pv.height);
+  c.fillStyle='#8fd0ff';
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(bits[y][x])c.fillRect(x*s,y*s,s-1,s-1);
+}
+function bytes(fmt){
+  const b=[];
+  if(fmt==='page'){
+    for(let p=0;p<H/8;p++)for(let x=0;x<W;x++){let v=0;for(let k=0;k<8;k++)if(bits[p*8+k][x])v|=1<<k;b.push(v)}
+  }else{
+    const bpr=Math.ceil(W/8);
+    for(let y=0;y<H;y++)for(let i=0;i<bpr;i++){let v=0;for(let k=0;k<8;k++){const x=i*8+k;if(x<W&&bits[y][x])v|=fmt==='xbm'?(1<<k):(0x80>>k)}b.push(v)}
+  }
+  return b;
+}
+function code(){
+  const b=bytes($('fmt').value),n=($('vn').value||'bmp').replace(/\W/g,'_');
+  let s=`// ${W}x${H}px, ${b.length} bytes, format: ${$('fmt').value}\n#define ${n.toUpperCase()}_W ${W}\n#define ${n.toUpperCase()}_H ${H}\nconst unsigned char ${n}[] PROGMEM = {\n`;
+  for(let i=0;i<b.length;i+=16)s+='  '+b.slice(i,i+16).map(v=>'0x'+v.toString(16).padStart(2,'0')).join(', ')+(i+16<b.length?',':'')+'\n';
+  s+='};\n';
+  $('out').textContent=s;
+  $('info').textContent=`${W}x${H} pixels, ${b.length} bytes. Usage: display.drawBitmap(0,0,${n},${W},${H},WHITE);`;
+}
+['txt','font','dim','size','thr','lh','al','ox','oy','bold','inv','wrap'].forEach(id=>$(id).addEventListener('input',()=>{
+  $('vs').textContent=$('size').value;$('vt').textContent=$('thr').value;$('vl').textContent=$('lh').value;$('vx').textContent=$('ox').value;$('vy').textContent=$('oy').value;render();
+}));
+['fmt','vn'].forEach(id=>$(id).addEventListener('input',code));
+function save(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}
+$('dl').onclick=()=>save(($('vn').value||'bmp')+'.h',new Blob([$('out').textContent],{type:'text/plain'}));
+$('png').onclick=()=>pv.toBlob(b=>save('oled.png',b));
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('cp').textContent='Copied!'}catch(e){const r=document.createRange();r.selectNodeContents($('out'));getSelection().removeAllRanges();getSelection().addRange(r);$('cp').textContent='Select & copy'}setTimeout(()=>$('cp').textContent='Copy code',1500)};
+document.fonts.ready.then(render);render();
+</script>
+</body>
+</html>
